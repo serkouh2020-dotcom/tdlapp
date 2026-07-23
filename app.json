@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "Tadlalte",
+    "slug": "tadlallte",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "tadlallte",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0806",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.tadlalte.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Tadlalte utilise la caméra pour diffuser vos ventes aux enchères en direct.",
+        "NSMicrophoneUsageDescription": "Tadlalte utilise le micro pour diffuser vos lives avec le son.",
+        "NSPhotoLibraryUsageDescription": "Tadlalte accède à vos photos pour ajouter des images à vos produits et à votre profil."
+      }
+    },
+    "android": {
+      "package": "com.tadlalte.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0806",
+        "foregroundImage": "./assets/images/icon.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0A0806",
+          "dark": {
+            "backgroundColor": "#0A0806"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tadlalte accède à vos photos pour ajouter des images à vos produits."
+        }
+      ],
+      "expo-web-browser"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f4a2be60-ecbd-4796-a64d-10fc2adbc85b"
+      }
+    },
+    "owner": "fawakeh"
+  }
+}
