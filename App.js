@@ -81,6 +81,9 @@ const SOCKET_URL = BASE;
 const GOOGLE_WEB_CLIENT_ID = 'REMPLACEZ-MOI.apps.googleusercontent.com';
 const GOOGLE_ANDROID_CLIENT_ID = 'REMPLACEZ-MOI.apps.googleusercontent.com';
 const GOOGLE_IOS_CLIENT_ID = 'REMPLACEZ-MOI.apps.googleusercontent.com';
+// Le bouton Google n'apparaît que lorsque les vrais identifiants sont collés ci-dessus
+// (et ajoutés côté serveur dans backend/.env : GOOGLE_CLIENT_IDS=web,android,ios).
+const GOOGLE_ENABLED = ![GOOGLE_WEB_CLIENT_ID, GOOGLE_ANDROID_CLIENT_ID, GOOGLE_IOS_CLIENT_ID].some((id) => id.startsWith('REMPLACEZ'));
 
 // 🌍 Traduction des catégories (la base de données stocke les noms français ;
 // l'affichage est traduit ici — les appels API envoient toujours le nom français)
@@ -231,6 +234,16 @@ const L = {
     avatar_updated: 'تم تحديث صورة الملف!', language: 'اللغة · Langue',
     // Lists
     inventory_title: 'مخزوني', orders_title: 'طلباتي', watchlist_title: 'مفضلتي',
+    claim_title: 'أكّد شراءك', claim_sub: 'ربحت هذا المنتج. أكّد رغبتك فيه.',
+    claim_yes: 'نعم، أريده', claim_no: 'تراجع', claim_left: 'المتبقي',
+    claim_ok: 'تم تأكيد الشراء', claim_expired: 'انتهت مهلة التأكيد',
+    addr_title: 'عنوان التوصيل', addr_sub: 'مطلوب لإرسال طلبك',
+    addr_name: 'الاسم الكامل', addr_phone: 'الهاتف', addr_line1: 'العنوان',
+    addr_line2: 'معلومات إضافية', addr_city: 'المدينة', addr_zip: 'الرمز البريدي',
+    addr_save: 'حفظ العنوان', addr_saved: 'تم حفظ العنوان',
+    addr_required: 'يرجى ملء الحقول المطلوبة',
+    photos_add: 'إضافة صور', photos_count: '{n} من 10', photos_main: 'رئيسية',
+    photos_max: 'الحد الأقصى 10 صور', photos_remove: 'حذف',
     empty_here: 'المكان فارغ هنا حالياً', buyer_label: 'المشتري', seller_label: 'البائع',
     // Add lot
     sell_title: 'عرض للبيع', add_photo_treasure: 'أضف صورة الكنز', title_ph: 'العنوان (مثال: سجادة بني وريان قديمة)',
@@ -310,6 +323,16 @@ const L = {
     notif_menu: 'Notifications', logout: 'Se déconnecter', allow_photos: "Autorisez l'accès aux photos",
     avatar_updated: 'Photo de profil mise à jour !', language: 'Langue · اللغة',
     inventory_title: 'Mon inventaire', orders_title: 'Mes commandes', watchlist_title: 'Mes favoris',
+    claim_title: 'Confirmez votre achat', claim_sub: 'Vous avez remporté ce produit. Confirmez que vous le voulez.',
+    claim_yes: 'Oui, je le veux', claim_no: 'Renoncer', claim_left: 'Restant',
+    claim_ok: 'Achat confirmé', claim_expired: 'Le délai de confirmation est écoulé',
+    addr_title: 'Adresse de livraison', addr_sub: 'Nécessaire pour expédier votre commande',
+    addr_name: 'Nom complet', addr_phone: 'Téléphone', addr_line1: 'Adresse',
+    addr_line2: 'Complément', addr_city: 'Ville', addr_zip: 'Code postal',
+    addr_save: 'Enregistrer l\'adresse', addr_saved: 'Adresse enregistrée',
+    addr_required: 'Veuillez remplir les champs obligatoires',
+    photos_add: 'Ajouter des photos', photos_count: '{n} sur 10', photos_main: 'Principale',
+    photos_max: 'Maximum 10 photos', photos_remove: 'Retirer',
     empty_here: "C'est vide ici pour l'instant", buyer_label: 'Acheteur', seller_label: 'Vendeur',
     sell_title: 'Mettre en vente', add_photo_treasure: 'Ajouter la photo du trésor', title_ph: 'Titre (ex: Tapis Beni Ouarain vintage)',
     story_ph: 'Histoire, origine, état...', collection: 'Collection', price_ph: 'Prix de départ (MAD)',
@@ -386,6 +409,16 @@ const L = {
     notif_menu: 'Notifications', logout: 'Log out', allow_photos: 'Allow photo access',
     avatar_updated: 'Profile photo updated!', language: 'Language · اللغة',
     inventory_title: 'My inventory', orders_title: 'My orders', watchlist_title: 'My favorites',
+    claim_title: 'Confirm your purchase', claim_sub: 'You won this item. Confirm you want it.',
+    claim_yes: 'Yes, I want it', claim_no: 'Decline', claim_left: 'Left',
+    claim_ok: 'Purchase confirmed', claim_expired: 'The confirmation window has closed',
+    addr_title: 'Delivery address', addr_sub: 'Required to ship your order',
+    addr_name: 'Full name', addr_phone: 'Phone', addr_line1: 'Address',
+    addr_line2: 'Additional info', addr_city: 'City', addr_zip: 'Postal code',
+    addr_save: 'Save address', addr_saved: 'Address saved',
+    addr_required: 'Please fill the required fields',
+    photos_add: 'Add photos', photos_count: '{n} of 10', photos_main: 'Main',
+    photos_max: 'Maximum 10 photos', photos_remove: 'Remove',
     empty_here: "It's empty here for now", buyer_label: 'Buyer', seller_label: 'Seller',
     sell_title: 'List for sale', add_photo_treasure: 'Add the treasure photo', title_ph: 'Title (e.g. Vintage Beni Ourain rug)',
     story_ph: 'Story, origin, condition...', collection: 'Collection', price_ph: 'Starting price (MAD)',
@@ -819,17 +852,21 @@ const AuthScreen = () => {
         <GoldBtn title={mode === 'login' ? t('enter_halqa') : t('create_account')} onPress={submit} loading={busy} style={{ marginTop: 8 }} />
 
         {/* ---------- Connexions sociales ---------- */}
-        <View style={s.orRow}>
-          <View style={s.orLine} /><Text style={s.orTxt}>{t('or_with')}</Text><View style={s.orLine} />
-        </View>
-        <TouchableOpacity style={s.socialBtn} onPress={() => gPrompt()} disabled={!gRequest || socialBusy} activeOpacity={0.85}>
-          {socialBusy ? <ActivityIndicator color={T.ivory} /> : (
-            <>
-              <Ionicons name="logo-google" size={19} color="#DB4437" />
-              <Text style={s.socialTxt}>{t('continue_google')}</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {(GOOGLE_ENABLED || Platform.OS === 'ios') && (
+          <View style={s.orRow}>
+            <View style={s.orLine} /><Text style={s.orTxt}>{t('or_with')}</Text><View style={s.orLine} />
+          </View>
+        )}
+        {GOOGLE_ENABLED && (
+          <TouchableOpacity style={s.socialBtn} onPress={() => gPrompt()} disabled={!gRequest || socialBusy} activeOpacity={0.85}>
+            {socialBusy ? <ActivityIndicator color={T.ivory} /> : (
+              <>
+                <Ionicons name="logo-google" size={19} color="#DB4437" />
+                <Text style={s.socialTxt}>{t('continue_google')}</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
         {Platform.OS === 'ios' && (
           <TouchableOpacity style={[s.socialBtn, { backgroundColor: '#000', borderColor: '#000' }]} onPress={appleLogin} disabled={socialBusy} activeOpacity={0.85}>
             <Ionicons name="logo-apple" size={20} color="#fff" />
@@ -1001,7 +1038,7 @@ const ExploreScreen = ({ navigate, params }) => {
       const q = new URLSearchParams({ sort, page: String(p) });
       if (cat) q.append('category', cat);
       if (search.trim()) q.append('search', search.trim());
-      const d = await api.get(`/lots?${q.toString()}`);
+      const d = await api.get(`/lots?include_ended=1&${q.toString()}`);
       setLots(append ? (prev) => [...prev, ...(d.lots || [])] : (d.lots || []));
       setTotal(d.total || 0);
       setPage(p);
@@ -1493,7 +1530,11 @@ const LiveRoomScreen = ({ goBack, navigate, params }) => {
       });
       setSeconds(b.seconds_remaining || 30);
     });
-    socket.on('live:auction_ended', (r) => { setAuction(null); setResult(r); setTimeout(() => setResult(null), 8000); });
+    socket.on('live:auction_ended', (r) => {
+      setAuction(null); setResult(r); setTimeout(() => setResult(null), 8000);
+      // Le gagnant n'a que 60 s pour confirmer : on affiche tout de suite le bandeau de confirmation
+      if (r?.result === 'sold') setTimeout(refreshClaims, 800);
+    });
     return () => { track('live_leave', { sid: session.id }); socket.emit('live:leave', { session_id: session.id }); socket.disconnect(); };
   }, [session.id]);
 
@@ -1994,14 +2035,17 @@ const WalletScreen = ({ navigate }) => {
     const a = Number(amount);
     if (!a) { toast(t('enter_amount'), 'error'); return; }
     if (modal === 'deposit' && !user?.phone_verified) { setModal(null); toast(t('phone_required_msg'), 'error'); navigate('PhoneVerify'); return; }
+    if (modal === 'deposit' && !receipt) { toast(t('upload_receipt'), 'error'); return; }   // le reçu est obligatoire
     setBusy(true);
     try {
       if (modal === 'deposit') {
-        // Dépôt par virement : demande en attente (<48h), reçu joint en référence
-        const receipt_url = receipt ? (receipt.fileName || 'recu-joint.jpg') : '';
-        const d = await api.post('/wallet/deposit-request', { amount: a, receipt_url });
+        // Dépôt par virement : la photo du reçu est envoyée au serveur, un admin la vérifie (<48h)
+        const fd = new FormData();
+        fd.append('amount', String(a));
+        fd.append('receipt', { uri: receipt.uri, name: 'receipt.jpg', type: receipt.mimeType || 'image/jpeg' });
+        await api.upload('/wallet/deposit-request', fd);
         track('deposit_request', { amount: a });
-        toast(d.message || t('deposit_pending'));
+        toast(t('deposit_pending'));
       } else {
         const d = await api.post('/wallet/withdraw', { amount: a });
         setWallet(d.new_balance);
@@ -2645,7 +2689,9 @@ function AppInner() {
     );
   }
 
-  const ctxValue = { user, wallet, setWallet, login, register, socialLogin, logout, refreshMe, toast, t, lang, setLang, rtl };
+  // `navigate` est expose : le bandeau de confirmation d'achat doit pouvoir
+  // ouvrir l'ecran d'adresse depuis n'importe quel ecran de l'application.
+  const ctxValue = { user, wallet, setWallet, login, register, socialLogin, logout, refreshMe, toast, t, lang, setLang, rtl, navigate };
 
   if (!user) {
     return (
@@ -2673,6 +2719,7 @@ function AppInner() {
       case 'Watchlist': return <SimpleListScreen {...P} title={t('watchlist_title')} endpoint="/watchlist" kind="lots" />;
       case 'Explore': return <ExploreScreen {...P} />;
       case 'Wallet': return <WalletScreen {...P} />;
+      case 'Address': return <AddressScreen {...P} />;
       default: return null;
     }
   };
@@ -2696,6 +2743,9 @@ function AppInner() {
         <View style={{ flex: 1 }}>{renderTab()}</View>
         {!top && <TabBar active={tab} onTab={(k) => { setTab(k); setStack([]); }} />}
         {top && <View style={StyleSheet.absoluteFill}>{renderStack()}</View>}
+        {/* Monte au-dessus de tout : une enchere peut etre remportee alors
+            que l'utilisateur consulte n'importe quel ecran. */}
+        <ClaimBanner />
         <Toast toast={toastState} />
       </View>
     </Ctx.Provider>
@@ -2705,6 +2755,169 @@ function AppInner() {
 // ============================================================================
 // 22. STYLES
 // ============================================================================
+// ============================================================================
+// CONFIRMATION D'ACHAT
+//
+// Sans cet ecran, un acheteur mobile qui remporte une enchere n'a AUCUN moyen
+// de confirmer : sa commande reste bloquee, puis la tache de fond l'annule et
+// lui preleve les frais de livraison. L'argent etait immobilise sans recours.
+//
+// Deux gestes separes, comme cote serveur : la revendication se joue pendant
+// que l'acheteur est encore devant son ecran, l'adresse demande de retrouver
+// un code postal. Les exiger ensemble ferait echouer des ventes valides.
+// ============================================================================
+// Permet à un autre écran (ex : le live, à la fin d'une enchère) de relancer le bandeau tout de suite
+const claimListeners = new Set();
+const refreshClaims = () => claimListeners.forEach((fn) => fn());
+
+const ClaimBanner = () => {
+  const { t, user, toast, navigate } = useApp();
+  const [orders, setOrders] = useState([]);
+  const [busy, setBusy] = useState(null);
+  const [tick, setTick] = useState(0);
+
+  const load = useCallback(async () => {
+    if (!user) { setOrders([]); return; }
+    try {
+      const d = await api.get('/orders/pending-decisions');
+      setOrders(d.orders || []);
+      setTick(0);   // seconds_left vient d'être recalculé par le serveur
+    } catch (e) { /* silencieux : un bandeau ne doit jamais gener */ }
+  }, [user]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { claimListeners.add(load); return () => { claimListeners.delete(load); }; }, [load]);
+
+  // Relecture reguliere : l'utilisateur peut gagner une enchere alors qu'il
+  // consulte une autre page de l'application.
+  useEffect(() => {
+    const i = setInterval(load, 15000);
+    return () => clearInterval(i);
+  }, [load]);
+
+  // Compte a rebours local, purement visuel. L'autorite reste le serveur.
+  useEffect(() => {
+    if (!orders.length) return;
+    const i = setInterval(() => setTick(x => x + 1), 1000);
+    return () => clearInterval(i);
+  }, [orders.length]);
+
+  if (!orders.length) return null;
+  const order = orders[0];
+  const left = Math.max(0, (order.seconds_left || 0) - tick);
+
+  // Format adapte a la duree : « 27s » en direct, « 23h 45min » au catalogue.
+  const fmtLeft = (sec) => {
+    if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}min`;
+    if (sec >= 60) return `${Math.floor(sec / 60)}min ${sec % 60}s`;
+    return `${sec}s`;
+  };
+
+  const decide = async (accept) => {
+    setBusy(order.order_id);
+    try {
+      if (accept) {
+        const d = await api.post(`/orders/${order.order_id}/claim`, {});
+        toast(t('claim_ok'));
+        // Le serveur indique s'il attend encore une adresse.
+        if (d.shipping_status === 'claimed' || d.address_required) navigate('Address');
+      } else {
+        await api.post(`/orders/${order.order_id}/decline`, {});
+      }
+      setOrders(o => o.filter(x => x.order_id !== order.order_id));
+    } catch (err) {
+      toast(err.message === 'expired' ? t('claim_expired') : err.message, 'error');
+      setOrders(o => o.filter(x => x.order_id !== order.order_id));
+    }
+    setBusy(null);
+  };
+
+  return (
+    <View style={s.claimWrap} pointerEvents="box-none">
+      <View style={s.claimCard}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {order.image ? <Image source={{ uri: order.image }} style={s.claimImg} /> : null}
+          <View style={{ flex: 1, marginHorizontal: 10 }}>
+            <Text style={s.claimTitle}>{t('claim_title')}</Text>
+            <Text style={s.claimLot} numberOfLines={1}>{order.lot_title}</Text>
+            <Text style={s.claimPrice}>{MAD(order.hammer_price)}</Text>
+          </View>
+          <View style={s.claimTimer}>
+            <Text style={s.claimTimerTxt}>{fmtLeft(left)}</Text>
+            <Text style={s.claimTimerLbl}>{t('claim_left')}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', marginTop: 12 }}>
+          <TouchableOpacity onPress={() => decide(false)} disabled={busy != null}
+            style={[s.claimBtn, s.claimBtnGhost]}>
+            <Text style={s.claimBtnGhostTxt}>{t('claim_no')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => decide(true)} disabled={busy != null}
+            style={[s.claimBtn, s.claimBtnGold]}>
+            <Text style={s.claimBtnGoldTxt}>{busy ? '…' : t('claim_yes')}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+};
+
+const AddressScreen = ({ goBack }) => {
+  const { t, toast } = useApp();
+  const [f, setF] = useState({ full_name: '', phone: '', line1: '', line2: '', city: '', postal_code: '', country: 'MA' });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.get('/me/address')
+      .then(d => { if (d && d.address) setF(v => ({ ...v, ...d.address })); })
+      .catch(() => {});
+  }, []);
+
+  const save = async () => {
+    if (!f.full_name.trim() || !f.phone.trim() || !f.line1.trim() || !f.city.trim()) {
+      toast(t('addr_required'), 'error'); return;
+    }
+    setBusy(true);
+    try {
+      await api.put('/me/address', f);
+      toast(t('addr_saved'));
+      goBack();
+    } catch (err) { toast(err.message, 'error'); }
+    setBusy(false);
+  };
+
+  const field = (key, label, extra = {}) => (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={s.addrLabel}>{label}</Text>
+      <TextInput value={f[key]} onChangeText={v => setF(o => ({ ...o, [key]: v }))}
+        style={s.addrInput} placeholderTextColor={T.muted} {...extra} />
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: T.bg }}>
+      <View style={[s.screenHead, { flexDirection: 'row', alignItems: 'center' }]}>
+        <TouchableOpacity onPress={goBack} style={{ marginRight: 14 }}>
+          <Feather name="arrow-left" size={22} color={T.ink} />
+        </TouchableOpacity>
+        <Text style={s.screenTitle}>{t('addr_title')}</Text>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <Text style={{ color: T.muted, fontSize: 13, marginBottom: 18 }}>{t('addr_sub')}</Text>
+        {field('full_name', t('addr_name'))}
+        {field('phone', t('addr_phone'), { keyboardType: 'phone-pad' })}
+        {field('line1', t('addr_line1'))}
+        {field('line2', t('addr_line2'))}
+        {field('city', t('addr_city'))}
+        {field('postal_code', t('addr_zip'), { keyboardType: 'number-pad' })}
+        <TouchableOpacity onPress={save} disabled={busy} style={[s.btn, busy && { opacity: 0.5 }]}>
+          <Text style={s.btnTxt}>{busy ? '…' : t('addr_save')}</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
+  );
+};
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -2714,6 +2927,26 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
+  // --- Confirmation d'achat ---
+  claimWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, zIndex: 300 },
+  claimCard: { backgroundColor: T.card, borderRadius: 20, padding: 14, borderWidth: 1.5, borderColor: T.gold, elevation: 12,
+    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+  claimImg: { width: 52, height: 52, borderRadius: 10 },
+  claimTitle: { color: T.gold, fontWeight: '800', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.8 },
+  claimLot: { color: T.ink, fontWeight: '700', fontSize: 14, marginTop: 2 },
+  claimPrice: { color: T.gold, fontWeight: '800', fontSize: 16, marginTop: 2 },
+  claimTimer: { alignItems: 'center', minWidth: 62 },
+  claimTimerTxt: { color: T.ink, fontWeight: '800', fontSize: 16 },
+  claimTimerLbl: { color: T.muted, fontSize: 9, textTransform: 'uppercase' },
+  claimBtn: { flex: 1, paddingVertical: 13, borderRadius: 999, alignItems: 'center', marginHorizontal: 4 },
+  claimBtnGhost: { borderWidth: 1.5, borderColor: T.line },
+  claimBtnGhostTxt: { color: T.muted, fontWeight: '700', fontSize: 13 },
+  claimBtnGold: { backgroundColor: T.gold },
+  claimBtnGoldTxt: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  // --- Adresse ---
+  addrLabel: { color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 6 },
+  addrInput: { backgroundColor: T.card, borderWidth: 1, borderColor: T.line, borderRadius: 14,
+    paddingHorizontal: 14, paddingVertical: 13, color: T.ink, fontSize: 15 },
   fill: { flex: 1, backgroundColor: T.bg },
 
   // Toast
