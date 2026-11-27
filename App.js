@@ -1139,7 +1139,6 @@ const LotDetailScreen = ({ navigate, goBack, params }) => {
   const ended = new Date(lot.auction_ends_at).getTime() < Date.now() || lot.status !== 'active';
 
   const placeBid = async (amount) => {
-    if (!user?.phone_verified) { toast(t('phone_required_msg'), 'error'); navigate('PhoneVerify'); return; }
     if (Number(amount) > maxBiddable(wallet)) { toast(`${t('max_biddable')}: ${MAD(maxBiddable(wallet))} · ${t('delivery_fee_label')}`, 'error'); return; }
     try {
       const d = await api.post(`/lots/${lot.id}/bids`, { amount });
@@ -1607,7 +1606,6 @@ const LiveRoomScreen = ({ goBack, navigate, params }) => {
 
   const bidNow = async () => {
     if (!auction) return;
-    if (!user?.phone_verified) { toast(t('phone_required_msg'), 'error'); navigate('PhoneVerify'); return; }
     { const nextAmt = auction.current_winner_id ? Number(auction.current_bid) + nextBidInc(auction.current_bid) : Number(auction.current_bid);
       if (nextAmt > maxBiddable(walletForBid)) { toast(`${t('max_biddable')}: ${MAD(maxBiddable(walletForBid))} · ${t('delivery_fee_label')}`, 'error'); return; } }
     const hasWinner = !!auction.current_winner_id;
@@ -2034,7 +2032,6 @@ const WalletScreen = ({ navigate }) => {
   const submit = async () => {
     const a = Number(amount);
     if (!a) { toast(t('enter_amount'), 'error'); return; }
-    if (modal === 'deposit' && !user?.phone_verified) { setModal(null); toast(t('phone_required_msg'), 'error'); navigate('PhoneVerify'); return; }
     if (modal === 'deposit' && !receipt) { toast(t('upload_receipt'), 'error'); return; }   // le reçu est obligatoire
     setBusy(true);
     try {
@@ -2192,10 +2189,6 @@ const ProfileScreen = ({ navigate }) => {
     try { await api.upload('/auth/avatar', fd); toast(t('avatar_updated')); refreshMe(); } catch (e) { toast(e.message, 'error'); }
   };
 
-  const activateSub = async () => {
-    try { const d = await api.post('/subscription/activate', {}); toast(d.message); refreshMe(); if (isVendor) api.get('/dashboard/overview').then(setStats).catch(() => {}); }
-    catch (e) { toast(e.message, 'error'); }
-  };
 
   const Row = ({ icon, label, onPress, danger }) => (
     <TouchableOpacity style={[s.menuRow, rtl && { flexDirection: 'row-reverse' }]} onPress={onPress} activeOpacity={0.8}>
@@ -2204,8 +2197,6 @@ const ProfileScreen = ({ navigate }) => {
       <Feather name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={T.muted} />
     </TouchableOpacity>
   );
-
-  const subscribed = stats?.vendor_profile?.is_subscribed;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: T.bg }} contentContainerStyle={{ paddingBottom: 120 }}>
@@ -2235,19 +2226,12 @@ const ProfileScreen = ({ navigate }) => {
             <View style={s.statCard}><Text style={s.statValue}>{stats?.stats?.total_orders ?? '—'}</Text><Text style={s.statLabel}>{t('sales')}</Text></View>
             <View style={s.statCard}><Text style={s.statValue}>{stats?.stats?.total_revenue != null ? fmt(stats.stats.total_revenue) : '—'}</Text><Text style={s.statLabel}>{t('revenue')}</Text></View>
           </View>
-          {!subscribed && (
-            <View style={s.subBanner}>
-              <Text style={[s.subTitle, rtl && { textAlign: 'right' }]}>{t('sub_title')}</Text>
-              <Text style={[s.subTxt, rtl && { textAlign: 'right' }]}>{t('sub_txt')}</Text>
-              <GoldBtn small title={t('activate_hanout')} onPress={activateSub} style={{ marginTop: 10 }} />
-            </View>
-          )}
         </>
       )}
 
       <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
-        {isVendor && <Row icon="plus-square" label={t('sell_item')} onPress={() => user?.phone_verified ? navigate('AddLot') : (toast(t('phone_required_msg'), 'error'), navigate('PhoneVerify'))} />}
-        {isVendor && <Row icon="video" label={t('create_live')} onPress={() => user?.phone_verified ? navigate('CreateLive') : (toast(t('phone_required_msg'), 'error'), navigate('PhoneVerify'))} />}
+        {isVendor && <Row icon="plus-square" label={t('sell_item')} onPress={() => navigate('AddLot')} />}
+        {isVendor && <Row icon="video" label={t('create_live')} onPress={() => navigate('CreateLive')} />}
         {isVendor && <Row icon="archive" label={t('my_inventory')} onPress={() => navigate('Inventory')} />}
         <Row icon="smartphone" label={user?.phone_verified ? t('phone_verified_badge') : t('verify_phone_btn')} onPress={() => navigate('PhoneVerify')} />
         <Row icon="heart" label={t('my_favorites')} onPress={() => navigate('Watchlist')} />
