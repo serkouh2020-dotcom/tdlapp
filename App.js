@@ -213,7 +213,7 @@ const L = {
     wallet_title: 'محفظة بزطام', balance: 'الرصيد المتاح', deposit: '＋ إيداع', withdraw: 'سحب',
     balance_hint: 'مزايداتك تُحجز مؤقتاً أثناء المزاد وتُسترد إذا تم تجاوزك.', history: 'السجل',
     no_txns: 'لا معاملات بعد', deposit_title: 'إيداع بزطام', withdraw_title: 'سحب إلى بنكي',
-    amount_dep: 'المبلغ (50 - 500 000 درهم)', amount_wd: 'المبلغ (100 درهم كحد أدنى)',
+    amount_dep: 'المبلغ (50 - 500 000 درهم)', rib_label: 'رقم الحساب البنكي RIB (24 رقم)', holder_label: 'اسم صاحب الحساب', rib_invalid: 'RIB غير صحيح: خاصو يكون 24 رقم', amount_wd: 'المبلغ (100 درهم كحد أدنى)',
     card: '💳 بطاقة', cash: '🏪 كاش بليس', transfer: '🏦 تحويل', confirm: 'تأكيد', enter_amount: 'أدخل مبلغاً',
     held_balance: 'رصيد محجوز', held_hint: 'مبالغ من مبيعاتك تُحرَّر بعد تأكيد التسليم.',
     bank_transfer: 'تحويل بنكي', our_rib: 'حسابنا البنكي (RIB)', copy_rib: 'نسخ',
@@ -305,7 +305,7 @@ const L = {
     wallet_title: 'Portefeuille Bztam', balance: 'Solde disponible', deposit: '＋ Déposer', withdraw: 'Retirer',
     balance_hint: "Vos mises sont bloquées le temps de l'enchère puis remboursées si vous êtes dépassé.", history: 'Historique',
     no_txns: 'Aucune transaction pour l’instant', deposit_title: 'Déposer des Bztam', withdraw_title: 'Retirer vers ma banque',
-    amount_dep: 'Montant (50 - 500 000 MAD)', amount_wd: 'Montant (min 100 MAD)',
+    amount_dep: 'Montant (50 - 500 000 MAD)', rib_label: 'RIB (24 chiffres)', holder_label: 'Titulaire du compte', rib_invalid: 'RIB invalide : 24 chiffres requis', amount_wd: 'Montant (min 100 MAD)',
     card: '💳 Carte', cash: '🏪 Cash Plus', transfer: '🏦 Virement', confirm: 'Confirmer', enter_amount: 'Entrez un montant',
     held_balance: 'Solde bloqué', held_hint: 'Montants de vos ventes, libérés après confirmation de livraison.',
     bank_transfer: 'Virement bancaire', our_rib: 'Notre RIB', copy_rib: 'Copier',
@@ -391,7 +391,7 @@ const L = {
     wallet_title: 'Bztam Wallet', balance: 'Available balance', deposit: '＋ Deposit', withdraw: 'Withdraw',
     balance_hint: 'Your bids are held during the auction and refunded if you are outbid.', history: 'History',
     no_txns: 'No transactions yet', deposit_title: 'Deposit Bztam', withdraw_title: 'Withdraw to my bank',
-    amount_dep: 'Amount (50 - 500,000 MAD)', amount_wd: 'Amount (min 100 MAD)',
+    amount_dep: 'Amount (50 - 500,000 MAD)', rib_label: 'Bank account RIB (24 digits)', holder_label: 'Account holder name', rib_invalid: 'Invalid RIB: 24 digits required', amount_wd: 'Amount (min 100 MAD)',
     card: '💳 Card', cash: '🏪 Cash Plus', transfer: '🏦 Transfer', confirm: 'Confirm', enter_amount: 'Enter an amount',
     held_balance: 'Held balance', held_hint: 'Amounts from your sales, released after delivery confirmation.',
     bank_transfer: 'Bank transfer', our_rib: 'Our bank details (RIB)', copy_rib: 'Copy',
@@ -2009,6 +2009,8 @@ const WalletScreen = ({ navigate }) => {
   const [txns, setTxns] = useState([]);
   const [modal, setModal] = useState(null); // 'deposit' | 'withdraw'
   const [amount, setAmount] = useState('');
+  const [rib, setRib] = useState('');        // retrait : RIB (24 chiffres)
+  const [holder, setHolder] = useState('');  // retrait : titulaire du compte
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState(null);   // reçu de virement (image)
   const held = Number(user?.held_balance) || 0;
@@ -2044,12 +2046,16 @@ const WalletScreen = ({ navigate }) => {
         track('deposit_request', { amount: a });
         toast(t('deposit_pending'));
       } else {
-        const d = await api.post('/wallet/withdraw', { amount: a });
+        const r = rib.replace(/\D/g, '');
+        if (r.length !== 24) { toast(t('rib_invalid'), 'error'); setBusy(false); return; }
+        if (holder.trim().length < 3) { toast(t('holder_label'), 'error'); setBusy(false); return; }
+        // Le montant est mis de côté ; Tadlalte fait le virement sur ce RIB puis confirme
+        const d = await api.post('/wallet/withdraw', { amount: a, rib: r, holder: holder.trim() });
         setWallet(d.new_balance);
         track('withdraw_ok', { amount: a });
         toast(d.message);
       }
-      setModal(null); setAmount(''); setReceipt(null);
+      setModal(null); setAmount(''); setReceipt(null); setRib(''); setHolder('');
       load();
     } catch (e) { toast(e.message, 'error'); }
     setBusy(false);
@@ -2107,6 +2113,12 @@ const WalletScreen = ({ navigate }) => {
           <View style={s.modalCard}>
             <Text style={s.modalTitle}>{modal === 'deposit' ? t('deposit_title') : t('withdraw_title')}</Text>
             <TextInput style={s.input} placeholder={modal === 'deposit' ? t('amount_dep') : t('amount_wd')} placeholderTextColor={T.muted} keyboardType="numeric" value={amount} onChangeText={setAmount} />
+            {modal === 'withdraw' && (
+              <>
+                <TextInput style={[s.input, { marginTop: 10 }]} placeholder={t('rib_label')} placeholderTextColor={T.muted} keyboardType="number-pad" maxLength={30} value={rib} onChangeText={setRib} />
+                <TextInput style={[s.input, { marginTop: 10 }]} placeholder={t('holder_label')} placeholderTextColor={T.muted} maxLength={120} value={holder} onChangeText={setHolder} />
+              </>
+            )}
             {modal === 'deposit' && (
               <>
                 <View style={s.ribCard}>
