@@ -131,7 +131,6 @@ const { width: W, height: H } = Dimensions.get('window');
 // 💰 Règles argent (lancement Casablanca)
 const DELIVERY_FEE = 15;           // frais de livraison réservés sur le solde acheteur
 const COMMISSION_RATE = 0.05;      // 5% commission site (prélevée côté vendeur)
-const MOCK_RIB = '007 780 0001234567890123 45';   // RIB à afficher (mock)
 const maxBiddable = (bal) => Math.max(0, (Number(bal) || 0) - DELIVERY_FEE);
 const hasMoney = (u) => (Number(u?.wallet_balance) || 0) > 0;   // badge bleu
 
@@ -216,7 +215,7 @@ const L = {
     amount_dep: 'المبلغ (50 - 500 000 درهم)', rib_label: 'رقم الحساب البنكي RIB (24 رقم)', holder_label: 'اسم صاحب الحساب', rib_invalid: 'RIB غير صحيح: خاصو يكون 24 رقم', amount_wd: 'المبلغ (100 درهم كحد أدنى)',
     card: '💳 بطاقة', cash: '🏪 كاش بليس', transfer: '🏦 تحويل', confirm: 'تأكيد', enter_amount: 'أدخل مبلغاً',
     held_balance: 'رصيد محجوز', held_hint: 'مبالغ من مبيعاتك تُحرَّر بعد تأكيد التسليم.',
-    bank_transfer: 'تحويل بنكي', our_rib: 'حسابنا البنكي (RIB)', copy_rib: 'نسخ',
+    bank_transfer: 'تحويل بنكي', our_rib: 'حسابنا البنكي (RIB)', deposit_unavailable: 'الإيداع غير متاح مؤقتاً. تواصل معنا.', copy_rib: 'نسخ',
     upload_receipt: 'أرفق وصل التحويل', receipt_added: 'تم إرفاق الوصل ✓',
     deposit_pending: 'سنضيف رصيدك خلال أقل من 48 ساعة بعد التحقق من الوصل.', send_receipt: 'إرسال الوصل',
     delivery_reserved: 'محجوز للتوصيل', max_biddable: 'أقصى مبلغ للمزايدة', delivery_fee_label: 'رسوم التوصيل 15 درهم',
@@ -308,7 +307,7 @@ const L = {
     amount_dep: 'Montant (50 - 500 000 MAD)', rib_label: 'RIB (24 chiffres)', holder_label: 'Titulaire du compte', rib_invalid: 'RIB invalide : 24 chiffres requis', amount_wd: 'Montant (min 100 MAD)',
     card: '💳 Carte', cash: '🏪 Cash Plus', transfer: '🏦 Virement', confirm: 'Confirmer', enter_amount: 'Entrez un montant',
     held_balance: 'Solde bloqué', held_hint: 'Montants de vos ventes, libérés après confirmation de livraison.',
-    bank_transfer: 'Virement bancaire', our_rib: 'Notre RIB', copy_rib: 'Copier',
+    bank_transfer: 'Virement bancaire', our_rib: 'Notre RIB', deposit_unavailable: 'Dépôt temporairement indisponible. Contactez-nous.', copy_rib: 'Copier',
     upload_receipt: 'Joindre le reçu du virement', receipt_added: 'Reçu joint ✓',
     deposit_pending: 'Votre solde sera crédité sous 48h après vérification du reçu.', send_receipt: 'Envoyer le reçu',
     delivery_reserved: 'Réservé livraison', max_biddable: 'Montant max à miser', delivery_fee_label: 'Frais de livraison 15 DH',
@@ -394,7 +393,7 @@ const L = {
     amount_dep: 'Amount (50 - 500,000 MAD)', rib_label: 'Bank account RIB (24 digits)', holder_label: 'Account holder name', rib_invalid: 'Invalid RIB: 24 digits required', amount_wd: 'Amount (min 100 MAD)',
     card: '💳 Card', cash: '🏪 Cash Plus', transfer: '🏦 Transfer', confirm: 'Confirm', enter_amount: 'Enter an amount',
     held_balance: 'Held balance', held_hint: 'Amounts from your sales, released after delivery confirmation.',
-    bank_transfer: 'Bank transfer', our_rib: 'Our bank details (RIB)', copy_rib: 'Copy',
+    bank_transfer: 'Bank transfer', our_rib: 'Our bank details (RIB)', deposit_unavailable: 'Deposits are temporarily unavailable. Contact us.', copy_rib: 'Copy',
     upload_receipt: 'Attach transfer receipt', receipt_added: 'Receipt attached ✓',
     deposit_pending: 'Your balance will be credited within 48h after receipt verification.', send_receipt: 'Send receipt',
     delivery_reserved: 'Reserved for delivery', max_biddable: 'Max biddable', delivery_fee_label: 'Delivery fee 15 DH',
@@ -2013,6 +2012,9 @@ const WalletScreen = ({ navigate }) => {
   const [holder, setHolder] = useState('');  // retrait : titulaire du compte
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState(null);   // reçu de virement (image)
+  // Coordonnées bancaires RÉELLES, configurées sur le serveur (jamais de RIB fictif)
+  const [depositInfo, setDepositInfo] = useState(null);
+  useEffect(() => { api.get('/config').then((d) => setDepositInfo(d.deposit || { enabled: false })).catch(() => setDepositInfo({ enabled: false })); }, []);
   const held = Number(user?.held_balance) || 0;
 
   const load = useCallback(async () => {
@@ -2034,6 +2036,7 @@ const WalletScreen = ({ navigate }) => {
   const submit = async () => {
     const a = Number(amount);
     if (!a) { toast(t('enter_amount'), 'error'); return; }
+    if (modal === 'deposit' && !depositInfo?.enabled) { toast(t('deposit_unavailable'), 'error'); return; }
     if (modal === 'deposit' && !receipt) { toast(t('upload_receipt'), 'error'); return; }   // le reçu est obligatoire
     setBusy(true);
     try {
@@ -2123,8 +2126,14 @@ const WalletScreen = ({ navigate }) => {
               <>
                 <View style={s.ribCard}>
                   <Text style={[s.ribLabel, rtl && { textAlign: 'right' }]}>{t('bank_transfer')}</Text>
-                  <Text style={[s.ribTitle, rtl && { textAlign: 'right' }]}>Tadlalte SARL — {t('our_rib')}</Text>
-                  <Text style={s.ribNumber} selectable dir="ltr">{MOCK_RIB}</Text>
+                  {depositInfo?.enabled ? (
+                    <>
+                      <Text style={[s.ribTitle, rtl && { textAlign: 'right' }]}>{depositInfo.account_holder} — {t('our_rib')}</Text>
+                      <Text style={s.ribNumber} selectable dir="ltr">{depositInfo.rib_formatted}</Text>
+                    </>
+                  ) : (
+                    <Text style={[s.ribTitle, { color: '#C0392B' }, rtl && { textAlign: 'right' }]}>{t('deposit_unavailable')}</Text>
+                  )}
                 </View>
                 <TouchableOpacity style={[s.pickRow, { justifyContent: 'center' }]} onPress={pickReceipt} activeOpacity={0.85}>
                   {receipt ? <Image source={{ uri: receipt.uri }} style={s.pickImg} /> : <Feather name="upload" size={18} color={T.gold} />}
